@@ -25,36 +25,13 @@ import {
 import {
 	updateChatInputStyle
 } from './chat.js';
+import {
+	buildShareUrl,
+	parseShareLink
+} from './util.share.js';
 
 // Utility functions for security and error handling
 // 安全和错误处理工具函数
-
-// Simple encryption/decryption using base64 and character shifting
-// 使用base64和字符偏移的简单加密/解密
-function simpleEncrypt(text) {
-	if (!text) return '';
-	// Convert to base64 and shift characters
-	const base64 = btoa(unescape(encodeURIComponent(text)));
-	return base64.split('').map(char => {
-		const code = char.charCodeAt(0);
-		return String.fromCharCode(code + 3);
-	}).join('');
-}
-
-function simpleDecrypt(encrypted) {
-	if (!encrypted) return '';
-	try {
-		// Reverse character shifting and decode base64
-		const shifted = encrypted.split('').map(char => {
-			const code = char.charCodeAt(0);
-			return String.fromCharCode(code - 3);
-		}).join('');
-		return decodeURIComponent(escape(atob(shifted)));
-	} catch (error) {
-		console.warn('Failed to decrypt data:', error);
-		return '';
-	}
-}
 
 // Validate room data
 // 验证房间数据
@@ -134,15 +111,8 @@ function handleShareAction() {
 	const roomName = rd.roomName.trim();
 	const password = rd.password || '';
 	
-	// Encrypt room name and password
-	const encryptedRoom = simpleEncrypt(roomName);
-	const encryptedPwd = password ? simpleEncrypt(password) : '';
-	
-	// Create share URL with encrypted data
-	let url = `${location.origin}${location.pathname}?r=${encodeURIComponent(encryptedRoom)}`;
-	if (encryptedPwd) {
-		url += `&p=${encodeURIComponent(encryptedPwd)}`;
-	}
+	// Keep credentials in the fragment so the server never receives them.
+	const url = buildShareUrl(location.origin, location.pathname, roomName, password);
 	
 	copyToClipboard(url, t('action.share_copied', 'Share link copied!'), t('action.copy_url_failed', 'Copy failed, url:'));
 }
@@ -505,71 +475,58 @@ export function setupTabs() {
 	}
 }
 
+function showShareNotice(message) {
+	if (document.getElementById('share-link-notice')) return;
+	const notice = document.createElement('div');
+	notice.id = 'share-link-notice';
+	notice.setAttribute('role', 'alert');
+	notice.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:10000;box-sizing:border-box;width:max-content;max-width:min(560px,calc(100vw - 32px));padding:10px 12px;border:1px solid #e0a800;border-radius:8px;background:#fff8e1;color:#5c4300;font-size:13px;line-height:1.5;text-align:left;';
+	notice.textContent = message;
+	document.body.appendChild(notice);
+}
+
 // Autofill room and password from URL
 // 从 URL 自动填充房间和密码
 export function autofillRoomPwd(formPrefix = '') {
-	const params = new URLSearchParams(window.location.search);
-	
-	// Check for new encrypted format first
-	const encryptedRoom = params.get('r');
-	const encryptedPwd = params.get('p');
-	
-	// Check for old plaintext format (for backward compatibility)
-	const plaintextRoom = params.get('node');
-	const plaintextPwd = params.get('pwd');
-	
-	let roomValue = '';
-	let pwdValue = '';
-	let isPlaintext = false;
-	
-	if (encryptedRoom) {
-		// New encrypted format
-		roomValue = simpleDecrypt(decodeURIComponent(encryptedRoom));
-		if (encryptedPwd) {
-			pwdValue = simpleDecrypt(decodeURIComponent(encryptedPwd));
-		}
-	} else if (plaintextRoom) {
-		// Old plaintext format - show security warning
-		roomValue = decodeURIComponent(plaintextRoom);
-		if (plaintextPwd) {
-			pwdValue = decodeURIComponent(plaintextPwd);
-		}
-		isPlaintext = true;
-		
-		// Show security warning for plaintext URLs
-		if (window.addSystemMsg) {
-			window.addSystemMsg(t('system.security_warning', '⚠️ This link uses an old format. Room data is not encrypted.'), true);
-		}
+	const link = parseShareLink(window.location.search, window.location.hash);
+	if (link.kind === 'none') return;
+
+	// Remove the credentials from the address bar and history entry.
+	try {
+		window.history.replaceState({}, '', window.location.pathname);
+	} catch (error) {
+		console.warn('Could not clear share link from address bar:', error);
 	}
-		// Fill in the form fields
-	if (roomValue) {
-		const roomInput = document.getElementById(formPrefix + 'roomName');
-		if (roomInput) {
-			roomInput.value = roomValue;
-			roomInput.readOnly = true;
-			roomInput.style.background = isPlaintext ? '#fff9e6' : '#f5f5f5'; // Yellow tint for plaintext
-		}
-				// Always lock password field when coming from a share link
-		const pwdInput = document.getElementById(formPrefix + 'password');
-		if (pwdInput) {
-			pwdInput.value = pwdValue; // Will be empty string if no password
-			pwdInput.readOnly = true;
-			pwdInput.style.background = isPlaintext ? '#fff9e6' : '#f5f5f5'; // Yellow tint for plaintext
-			
-			// Add visual indicator for no password and keep label floating
-			if (!pwdValue) {
-				pwdInput.placeholder = 'No password required';
-				// Add a space to make the input appear "filled" so the label stays floating
-				pwdInput.value = ' ';
-				// Make the text invisible but keep the label floating behavior
-				pwdInput.style.color = 'transparent';
-			}
-		}
+
+	if (link.kind === 'legacy') {
+		showShareNotice(t('system.legacy_share_link_disabled', '⚠️ This old share link is disabled: its password was sent in the URL and may have been logged or exposed. Ask for a new link, or enter the room name and password manually. Consider changing the room password before sharing again.'));
+		return;
 	}
-	
-	// Clear URL parameters for security
-	if (roomValue || pwdValue) {
-		window.history.replaceState({}, '', location.pathname);
+
+	if (link.kind === 'invalid') {
+		showShareNotice(t('system.invalid_share_link', '⚠️ This share link is invalid or incomplete. Ask for a new link, or enter the room name and password manually.'));
+		return;
+	}
+
+	const roomInput = document.getElementById(formPrefix + 'roomName');
+	if (roomInput) {
+		roomInput.value = link.roomName;
+		roomInput.readOnly = true;
+		roomInput.style.background = '#f5f5f5';
+	}
+
+	const pwdInput = document.getElementById(formPrefix + 'password');
+	if (pwdInput) {
+		pwdInput.value = link.password;
+		pwdInput.readOnly = true;
+		pwdInput.style.background = '#f5f5f5';
+
+		// Keep the floating label in place when a shared room has no password.
+		if (!link.password) {
+			pwdInput.placeholder = 'No password required';
+			pwdInput.value = ' ';
+			pwdInput.style.color = 'transparent';
+		}
 	}
 }
 
