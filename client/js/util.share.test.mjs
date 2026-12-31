@@ -49,10 +49,10 @@ test('V3 uses Base64 shifted by three in the fragment only', () => {
 	assert.deepEqual(parseShareLink('?p=x', new URL(url).hash), { kind: 'legacy' });
 });
 
-test('V2 remains readable', () => {
-	assert.deepEqual(parseShareLink('', '#v=2&room=abc&password=a%2Bb'), {
-		kind: 'share', roomName: 'abc', password: 'a+b'
-	});
+test('reject V2 even with valid room and password or V3 fields', () => {
+	for (const hash of ['#v=2&room=abc&password=a%2Bb', '#v=2&room=abc', '#v=2&r=%5CT%40%40']) {
+		assert.deepEqual(parseShareLink('', hash), { kind: 'invalid' });
+	}
 });
 
 test('V3 preserves Unicode and password whitespace', () => {

@@ -40,22 +40,15 @@ export function parseShareLink(search = '', hash = '') {
 	const invalid = { kind: 'invalid' };
 	if (keys.some(key => params.getAll(key).length > 1)) return invalid;
 
-	let roomName, password;
-	if (params.get('v') === '3' && !params.has('room') && !params.has('password')) {
-		if (!params.get('r') || params.get('p') === '') return invalid;
-		try {
-			roomName = decodeField(params.get('r'));
-			password = params.has('p') ? decodeField(params.get('p')) : '';
-		} catch {
-			return invalid;
-		}
-	} else if (params.get('v') === '2' && !params.has('r') && !params.has('p')) {
-		roomName = params.get('room');
-		password = params.get('password') || '';
-	} else {
+	if (params.get('v') !== '3' || params.has('room') || params.has('password')) return invalid;
+	if (!params.get('r') || params.get('p') === '') return invalid;
+
+	try {
+		const roomName = decodeField(params.get('r')).trim();
+		if (!roomName) return invalid;
+		const password = params.has('p') ? decodeField(params.get('p')) : '';
+		return { kind: 'share', roomName, password };
+	} catch {
 		return invalid;
 	}
-
-	if (!roomName?.trim()) return invalid;
-	return { kind: 'share', roomName: roomName.trim(), password };
 }
