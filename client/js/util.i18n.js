@@ -84,7 +84,8 @@ const LANGUAGES = {
 			'action.action_failed': 'Action failed. Please try again.',
 			'action.cannot_share': 'Cannot share:',
 					// System messages
-			'system.security_warning': '⚠️ This link uses an old format. Room data is not encrypted.',
+			'system.legacy_share_link_disabled': '⚠️ This old share link is disabled: its password was sent in the URL and may have been logged or exposed. Ask for a new link, or enter the room name and password manually. Consider changing the room password before sharing again.',
+			'system.invalid_share_link': '⚠️ This share link is invalid or incomplete. Ask for a new link, or enter the room name and password manually.',
 			'system.file_send_failed': 'Failed to send files:',
 			'system.joined': 'joined the conversation',
 			'system.left': 'left the conversation',
@@ -208,7 +209,8 @@ const LANGUAGES = {
 			'action.action_failed': '操作失败，请重试。',
 			'action.cannot_share': '无法分享：',
 					// System messages
-			'system.security_warning': '⚠️ 此链接使用旧格式，房间数据未加密。',
+			'system.legacy_share_link_disabled': '⚠️ 此旧分享链接已停用：密码曾随 URL 发送给服务器，可能已被日志记录或泄露。请向房主索取新链接，或手动输入房间名和密码；重新分享前建议更换房间密码。',
+			'system.invalid_share_link': '⚠️ 分享链接无效或不完整，请重新获取链接，或手动输入房间名和密码。',
 			'system.file_send_failed': '文件发送失败：',
 			'system.joined': '加入了对话',
 			'system.left': '离开了对话',

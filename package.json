@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "description": "端到端加密房间",
   "main": "worker/index.js",
+  "type": "module",
   "scripts": {
     "build": "vite build",
+    "test": "node client/js/util.share.test.mjs",
     "dev": " wrangler dev",
     "deploy": " wrangler deploy",
     "publish": " wrangler publish",
